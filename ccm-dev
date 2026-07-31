@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 本地测试包装: 用沙盒目录运行本仓库的 ccm, 不触碰全局安装 (~/.claude-multi)
+set -eu
+CCM_TEST="${CCM_TEST:-/tmp/ccm-test}"
+if [ ! -d "$CCM_TEST/providers" ]; then
+  mkdir -p "$CCM_TEST/providers"
+  cp "$HOME"/.claude-multi/providers/*.env "$CCM_TEST/providers/" 2>/dev/null || true
+  cp "$HOME/.claude/settings.json" "$CCM_TEST/settings.json" 2>/dev/null || true
+  echo "🧪 已初始化沙盒: $CCM_TEST (复制了现有 providers 和 settings.json)" >&2
+fi
+exec env \
+  CCM_HOME="$CCM_TEST" \
+  CCM_PROVIDERS_DIR="$CCM_TEST/providers" \
+  CCM_SETTINGS_JSON="$CCM_TEST/settings.json" \
+  "$(dirname "$0")/ccm" "$@"

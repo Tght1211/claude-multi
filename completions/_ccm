@@ -12,6 +12,8 @@ _ccm() {
     'ls:list all providers (alias)'
     'which:print active provider in this shell'
     'add:create a new provider .env'
+    'clone:clone a provider, replacing token and model name'
+    'cp:clone a provider (alias)'
     'edit:edit a provider .env in $EDITOR'
     'rm:delete a provider .env'
     'reload:regenerate claude-<name> functions'
@@ -30,7 +32,7 @@ _ccm() {
     _describe -t commands 'ccm command' cmds
   elif (( CURRENT == 3 )); then
     case "${words[2]}" in
-      use|edit|rm|remove|delete)
+      use|edit|rm|remove|delete|clone|cp)
         _describe -t providers 'provider' providers
         ;;
     esac

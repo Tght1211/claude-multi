@@ -18,6 +18,8 @@ $ claude-deepseek                 $ claude-kimi                     $ claude-ope
 
 ## 🚀 一键安装
 
+**macOS / Linux：**
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Tght1211/claude-multi/main/install.sh | bash
 ```
@@ -25,6 +27,17 @@ curl -fsSL https://raw.githubusercontent.com/Tght1211/claude-multi/main/install.
 完成后开个新终端，或运行 `source ~/.zshrc`。
 
 > 💡 重跑同一条 `curl | bash` 会自动 `git pull` 更新，不会重复改 `.zshrc`。
+
+**Windows（PowerShell）：**
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+irm https://raw.githubusercontent.com/Tght1211/claude-multi/main/install.ps1 | iex
+```
+
+完成后开个新 PowerShell 窗口即可。如果提示执行策略问题：`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。
+
+> 💡 Windows 版命令与 mac 版完全一致（`ccm use/add/clone/sync ...`、`claude-<名称>`），provider `.env` 文件格式通用，同一份 `~/.claude-multi/providers/` 可跨系统使用。cmd.exe 用户可用 `ccm.cmd`（`use/unuse/reload` 仍需在 PowerShell 里）。
 
 ---
 
@@ -124,6 +137,7 @@ claude                          # 走 deepseek
 ccm list / ls                   # 📋 列出所有供应商，✓ 标记当前在用的
 ccm which                       # 🔍 打印当前供应商名
 ccm add <名称>                  # ➕ 交互式新建 .env (输入 3 个值)
+ccm clone <源> <新名>           # 📇 复制已有供应商, 快速替换 key 和模型名
 ccm import [名称] [来源]         # 📥 从 JSON 文件 / stdin / 粘贴的 JSON 导入
 ccm preset [预设名] [供应商名]    # 📦 从内置预设创建 (见下方预设列表)
 ccm sync [名称] [--clear]       # 🔄 从 settings.json 导入 (--clear 同时清空)
@@ -160,6 +174,22 @@ claude-<TAB>                    # → claude-deepseek claude-kimi claude-openrou
 ccm use <TAB>                   # → deepseek kimi openrouter ...
 ccm sync <TAB>                  # → (供应商名列表)
 ```
+
+PowerShell 下同样支持：`ccm <TAB>` 补全子命令，`ccm use <TAB>` 补全供应商名，`claude-<TAB>` 由 PowerShell 原生命令补全。
+
+---
+
+## 🪟 Windows 差异说明
+
+Windows 版（`ccm.ps1` / `init.ps1` / `install.ps1`）命令和交互与 mac 版一致，少数差异：
+
+| 项 | 说明 |
+|---|---|
+| 会话函数 | `ccm use/unuse/reload/proxy` 和 `claude-<名称>` 需在 **PowerShell** 中运行（profile 点源 `init.ps1`）；cmd.exe 只能用 `ccm.cmd` 跑独立命令（list/add/sync 等） |
+| env 大小写 | Windows 环境变量名不区分大小写，`HTTP_PROXY` 与 `http_proxy` 是同一个变量，`ccm unuse` 按前缀统一清除 |
+| `.env` 值 | 按数据处理（不做 shell 展开），`ccm doctor` 会校验行格式 |
+| 编辑器 | `ccm edit` 默认 notepad，可用 `$env:EDITOR` 指定（支持 `code -w` 这种带参数写法） |
+| 双引擎 | Windows PowerShell 5.1 和 pwsh 7 的 profile 相互独立，需在两个引擎各跑一次 `install.ps1` |
 
 ---
 
@@ -291,6 +321,11 @@ export ANTHROPIC_DEFAULT_HAIKU_MODEL="kimi-k2.5-turbo-preview"
 ├── init.sh                         # 被 .zshrc source，定义 claude-* 函数 + guard + ccm wrapper
 ├── ccm                             # 独立 CLI（list/add/import/sync/preset/edit/rm/doctor）
 ├── install.sh                      # 幂等安装器
+├── init.ps1                        # 🪟 PowerShell 版 init（被 profile 点源）
+├── ccm.ps1                         # 🪟 PowerShell 版独立 CLI
+├── ccm-lib.ps1                     # 🪟 共享辅助函数
+├── ccm.cmd                         # 🪟 cmd.exe shim
+├── install.ps1                     # 🪟 PowerShell 版安装器
 ├── providers/
 │   ├── .gitignore                  # 🔒 忽略 *.env，保留 *.example
 │   ├── openrouter.env.example      # 📦 模板
