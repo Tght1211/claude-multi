@@ -270,6 +270,90 @@ cmd_add() {
   echo "🚀 ccm reload → claude-$name"
 }
 
+cmd_clone() {
+  local src="${1:-}" name="${2:-}"
+  if [ -z "$src" ]; then
+    echo "用法: ccm clone <源供应商> <新名称>" >&2
+    return 2
+  fi
+  local sf="$CCM_PROVIDERS_DIR/$src.env"
+  if [ ! -f "$sf" ]; then
+    echo "ccm: 供应商 '$src' 不存在 ($sf)" >&2
+    return 1
+  fi
+  if [ -z "$name" ]; then
+    printf '新供应商名称: '
+    read -r name
+  fi
+  case "$name" in
+    *[!a-zA-Z0-9_-]*|'')
+      echo "ccm: 无效名称 '$name' (只允许字母、数字、_ -)" >&2
+      return 2
+      ;;
+  esac
+  local f="$CCM_PROVIDERS_DIR/$name.env"
+  if [ -e "$f" ]; then
+    echo "ccm: $f 已存在 (用 'ccm edit $name' 编辑)" >&2
+    return 1
+  fi
+
+  local old_token old_model old_base
+  old_token="$(_envfile_get "$sf" ANTHROPIC_AUTH_TOKEN)"
+  old_model="$(_envfile_get "$sf" ANTHROPIC_MODEL)"
+  old_base="${old_model%%\[*}"
+
+  echo "📇 克隆 $(_bold "$src") → $(_bold "$name") $(_dim '(BASE_URL 等其余配置原样保留)')"
+  echo
+
+  local new_token="" token_kept=0
+  printf '🔑 新 key    (当前: %s)\n   直接回车沿用原 key，或输入新 key: ' "$(_mask_token "$old_token")"
+  read -rs new_token
+  echo
+  if [ -z "$new_token" ]; then
+    new_token="$old_token" token_kept=1
+  fi
+
+  local new_model="" model_kept=0
+  printf '🤖 新模型名  (当前: %s)\n   直接回车沿用原模型，或输入新模型名: ' "$old_model"
+  read -r new_model
+  if [ -z "$new_model" ]; then
+    new_model="$old_model" model_kept=1
+  fi
+  local new_base="${new_model%%\[*}"
+
+  mkdir -p "$CCM_PROVIDERS_DIR"
+  {
+    echo "# Provider: $name (从 $src 克隆, $(date +%Y-%m-%d))"
+    local line stripped key val
+    while IFS= read -r line; do
+      case "$line" in '#'*|'') continue ;; esac
+      stripped="${line#export }"
+      key="${stripped%%=*}"
+      val="${stripped#*=}"
+      val="${val#\"}" val="${val%\"}"
+      if [ "$key" = "ANTHROPIC_AUTH_TOKEN" ]; then
+        val="$new_token"
+      elif [ -n "$old_base" ] && [ "$old_base" != "$new_base" ]; then
+        val="${val//"$old_base"/$new_base}"
+      fi
+      echo "export ${key}=\"${val}\""
+    done < "$sf"
+  } > "$f"
+
+  echo "📝 $f"
+  if [ "$token_kept" -eq 1 ]; then
+    echo "   🔑 key : 沿用原值"
+  else
+    echo "   🔑 key : 已替换 ($(_mask_token "$new_token"))"
+  fi
+  if [ "$model_kept" -eq 1 ]; then
+    echo "   🤖 模型: 沿用原值 ($old_model)"
+  else
+    echo "   🤖 模型: $old_base → $new_base"
+  fi
+  echo "🚀 ccm reload → claude-$name"
+}
+
 cmd_import() {
   local source="${2:-}"
 
@@ -814,6 +898,8 @@ ccm — 按终端窗口管理 Claude Code 供应商环境变量
   ccm list / ls         列出所有供应商，✓ 标记当前终端在用的
   ccm which             打印当前终端的供应商名称
   ccm add [名称]        交互式创建供应商 .env 文件 (输入 3 个值)
+  ccm clone <源> <新名>  复制已有供应商，快速替换 AUTH_TOKEN 和模型名
+                         (回车保留原值; 模型名按基础名全局替换, 保留 [1M] 等后缀)
   ccm import [名称]     从 JSON 文件 / stdin / 粘贴的 JSON 导入
       [文件|json|-]
   ccm preset [预设名]   从内置预设输出配置 / 直接创建供应商
@@ -842,6 +928,7 @@ ccm — 按终端窗口管理 Claude Code 供应商环境变量
   ccm proxy on                         # 开启代理保护
   ccm proxy off                        # 关闭代理保护
   ccm preset deepseek ds               # 从预设创建 ds.env
+  ccm clone 9k6u4c ab12cd              # 复制配置, 只换 key 和模型名
   ccm sync mo                          # 从 settings.json 导入为 mo
   ccm sync --clear                     # 导入 + 清空 settings.json env
 
@@ -862,6 +949,7 @@ case "$cmd" in
   list|ls)         cmd_list "$@" ;;
   which)           cmd_which "$@" ;;
   add)             cmd_add "$@" ;;
+  clone|cp)        cmd_clone "$@" ;;
   import)          cmd_import "$@" ;;
   sync)            cmd_sync "$@" ;;
   preset)          cmd_preset "$@" ;;
